@@ -73,7 +73,7 @@ RUN python -c "import torch; assert torch.__version__.startswith('2.7.1'), torch
 # Pin fix 2 (2026-12-06, Actions run #3): "-U huggingface_hub" pulled 2.6.0,
 # whose vendored httpx2 BrotliDecoder crashes with
 # "TypeError: process() takes no keyword arguments" against the base image's
-# old brotli (step 9/13, huggingface-cli download). Pin to 0.27.1 — also satisfies
+# old brotli (step 9/13, hf download). Pin to 0.27.1 — also satisfies
 # transformers/tokenizers which require huggingface-hub<1.0.
 RUN sed -i 's|https://mirrors.pku.edu.cn/pypi/simple|https://pypi.org/simple|g' requirments_cu118_py312.txt \
  && sed -i 's/nvidia-cudnn-cu11==8.9.5.29/nvidia-cudnn-cu11==8.9.5.30/' requirments_cu118_py312.txt \
