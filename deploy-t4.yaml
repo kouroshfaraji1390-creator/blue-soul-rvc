@@ -1,0 +1,66 @@
+# Blue Soul — RVC v2 training on Akash (FREE TRIAL) — T4 FALLBACK
+# =======================================================================
+# Identical to deploy.yaml except the GPU: T4 instead of V100.
+# Use this file ONLY if no V100 bid comes in at <= ~$0.25/hr, or no V100
+# provider bids at all. T4 (16 GB VRAM, same as V100) is slower:
+# training 200 epochs takes ~2-3 h instead of ~1-1.5 h, but the T4 rate
+# (~$0.11/GPU-hr, live tracker gpus.io 2026-12-06) is about half the V100
+# rate, so one full run still costs ~$0.30-0.45 and fits the $1 credit.
+# Only 1 T4 unit was free on trial (seen live 2026-12-06), so a bid is
+# less certain than V100 (27 units). Same cost/escrow rules as deploy.yaml
+# apply — read the header comment there before accepting any bid.
+# Replace the same two placeholders: image name + UPLOAD_TOKEN.
+
+version: "2.0"
+
+services:
+  rvc:
+    image: docker.io/REPLACE_WITH_DOCKERHUB_USER/blue-soul-rvc:latest
+    env:
+      - BATCH_SIZE=4
+      - UPLOAD_TOKEN=REPLACE_WITH_RANDOM_TOKEN
+    expose:
+      - port: 8080
+        as: 80
+        to:
+          - global: true
+    params:
+      storage:
+        work:
+          mount: /work
+
+profiles:
+  compute:
+    rvc:
+      resources:
+        cpu:
+          units: 1
+        memory:
+          size: 2Gi
+        storage:
+          - size: 1Gi
+          - name: work
+            size: 4Gi
+            attributes:
+              persistent: true
+              class: beta3
+        gpu:
+          units: 1
+          attributes:
+            vendor:
+              nvidia:
+                - model: t4
+  placement:
+    akash:
+      attributes:
+        host: akash
+      pricing:
+        rvc:
+          denom: uact
+          amount: 300            # ceiling ~= $0.18/hr (300 x 600 / 1e6 ACT/hr)
+
+deployment:
+  rvc:
+    akash:
+      profile: rvc
+      count: 1

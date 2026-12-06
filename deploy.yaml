@@ -1,0 +1,116 @@
+# Blue Soul — RVC v2 training on Akash Network (FREE TRIAL, $1 credit)
+# ===========================================================================
+# COST — read before you accept any bid (all figures verified from Akash docs
+# and the live gpus.io tracker, 2026-12-06; the CONSOLE bid is authoritative):
+#
+#   How Akash charges: providers bid in uact per block. Blocks are ~6 s, so
+#   cost in ACT per hour = bid(uact/block) x 600 / 1,000,000. ACT is
+#   USD-pegged (1 ACT ~= $1). The SDL `amount` below is a CEILING, not the
+#   price — the accepted provider's bid sets the real cost, and the Console
+#   shows it in $/hr BEFORE you accept. Accept ONLY if the total bid is
+#   <= ~$0.25/hr (see the budget below).
+#
+#   V100 price (live tracker gpus.io, 2026-12-06): V100 32GB from $0.20/GPU-hr
+#   (the 16GB V100s on trial may bid lower). CPU 1 unit + 2 GiB RAM + 5 GiB
+#   storage add only ~$0.01-0.02/hr (small; exact per-resource rates are not
+#   published as a table — UNVERIFIED, the console bid total is the check).
+#   => planning rate: ~$0.21-0.22/hr all-in.
+#
+#   Wall-clock estimate for one full run:
+#     image pull            ~5-10 min   (billed wall-clock!)
+#     Demucs separation     ~5 min
+#     preprocess + config   ~5 min
+#     RMVPE F0 + HuBERT     ~10-15 min
+#     train 200 epochs      ~60-90 min on V100 (2-3 h on T4)
+#     extract + index       ~5 min
+#     inference + verify    ~2 min
+#     TOTAL                 ~1.5-2 h  =>  ~$0.32-0.44 at $0.21-0.22/hr
+#   => ONE full run fits in the $1 trial credit with ~55-65% margin,
+#      IF the accepted V100 bid is ~$0.20/hr. If every V100 bid is above
+#      ~$0.30/hr, DO NOT accept — use deploy-t4.yaml instead (T4 ~$0.11/hr,
+#      ~2-3 h train, total ~$0.30-0.45) or stop and report.
+#
+#   What happens if the $1 runs out mid-run (Akash docs: "How Funding Works"):
+#   - Console keeps ~2 days of a deployment's cost in escrow; when the
+#     account balance hits zero, the deployment spends down its escrow and
+#     then CLOSES. Containers stop immediately. There is NO negative balance
+#     and NO charge beyond the $1 — Auto Top-Up is credit-card-only, and a
+#     trial account has no card on file, so it cannot fire.
+#   - CRITICAL: persistent storage does NOT survive lease termination
+#     (Akash docs: "Data is lost when you close the deployment"). So a
+#     mid-run close LOSES the checkpoints. Resume from checkpoint only works
+#     if the CONTAINER restarts inside the SAME lease (run.sh skips finished
+#     stages). Retrieve the outputs BEFORE closing the deployment.
+#   - The 24-hour trial auto-close is irrelevant here (run is ~2 h).
+#
+# TRIAL CAPS (hard, from the Billing page): 1 CPU, 2 GiB RAM, 5 GiB storage,
+# 1 concurrent deployment. This SDL requests exactly that: 1 CPU, 2Gi RAM,
+# 1 Gi ephemeral + 4 Gi persistent (beta3) = 5 Gi total.
+# Work-data estimate on the volume: vocals ~60 MB, segments ~80 MB,
+# HuBERT/F0 features ~150 MB, checkpoints 4 x ~250 MB ~= 1 GB worst case.
+# Total ~1.5 GB — fits in 4 Gi with margin.
+#
+# GPU: V100 (27 free units seen live on the trial configure page, 2026-12-06).
+# RTX 3090 / 4090 / 5090 / A100 are LOCKED on trial ("Requires credits") even
+# though the docs say "up to RTX 3090" — the live console wins.
+#
+# BEFORE DEPLOYING, replace these two placeholders:
+#   1. docker.io/REPLACE_WITH_DOCKERHUB_USER/blue-soul-rvc:latest
+#      -> your pushed image (Docker Hub public, or ghcr.io/<user>/... public).
+#   2. REPLACE_WITH_RANDOM_TOKEN -> a random token, e.g. `openssl rand -hex 16`.
+#      It guards the upload/download server. Keep it private.
+#      (Without it, run.sh refuses to start the upload server.)
+
+version: "2.0"
+
+services:
+  rvc:
+    image: docker.io/REPLACE_WITH_DOCKERHUB_USER/blue-soul-rvc:latest
+    env:
+      - BATCH_SIZE=4
+      - UPLOAD_TOKEN=REPLACE_WITH_RANDOM_TOKEN
+    expose:
+      - port: 8080
+        as: 80
+        to:
+          - global: true
+    params:
+      storage:
+        work:
+          mount: /work
+
+profiles:
+  compute:
+    rvc:
+      resources:
+        cpu:
+          units: 1
+        memory:
+          size: 2Gi
+        storage:
+          - size: 1Gi            # ephemeral root volume (required)
+          - name: work
+            size: 4Gi
+            attributes:
+              persistent: true   # survives container restarts IN THIS LEASE
+              class: beta3       # standard SSD-backed persistent storage
+        gpu:
+          units: 1
+          attributes:
+            vendor:
+              nvidia:
+                - model: v100
+  placement:
+    akash:
+      attributes:
+        host: akash
+      pricing:
+        rvc:
+          denom: uact
+          amount: 500            # ceiling ~= $0.30/hr (500 x 600 / 1e6 ACT/hr)
+
+deployment:
+  rvc:
+    akash:
+      profile: rvc
+      count: 1
