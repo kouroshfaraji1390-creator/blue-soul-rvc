@@ -33,4 +33,6 @@ jobs:
           context: .
           file: ./Dockerfile
           push: true
-          tags: ghcr.io/kouroshfaraji1390-creator/blue-soul-rvc:latest
+          tags: |
+            ghcr.io/kouroshfaraji1390-creator/blue-soul-rvc:latest
+            ghcr.io/kouroshfaraji1390-creator/blue-soul-rvc:chunked-v1
