@@ -73,7 +73,7 @@ RUN python -c "import torch; assert torch.__version__.startswith('2.7.1'), torch
 # Pin fix 2 (2026-12-06, Actions run #3): "-U huggingface_hub" pulled 2.6.0,
 # whose vendored httpx2 BrotliDecoder crashes with
 # "TypeError: process() takes no keyword arguments" against the base image's
-# old brotli (step 9/13, hf download). Pin to 0.27.1 — also satisfies
+# old brotli (step 9/13, huggingface-cli download). Pin to 0.27.1 — also satisfies
 # transformers/tokenizers which require huggingface-hub<1.0.
 RUN sed -i 's|https://mirrors.pku.edu.cn/pypi/simple|https://pypi.org/simple|g' requirments_cu118_py312.txt \
  && sed -i 's/nvidia-cudnn-cu11==8.9.5.29/nvidia-cudnn-cu11==8.9.5.30/' requirments_cu118_py312.txt \
@@ -82,10 +82,13 @@ RUN sed -i 's|https://mirrors.pku.edu.cn/pypi/simple|https://pypi.org/simple|g' 
  && python -c "import demucs; print('demucs OK')"
 
 # Model files from the official RVC Hugging Face repo (notebook cell 7).
-RUN hf download lj1995/VoiceConversionWebUI --include "hubert_base/*" --local-dir assets \
- && hf download lj1995/VoiceConversionWebUI rmvpe.pt --local-dir assets/rmvpe \
- && hf download lj1995/VoiceConversionWebUI --include "pretrained_v2/f0G40k.pth" "pretrained_v2/f0D40k.pth" --local-dir assets \
- && hf download lj1995/VoiceConversionWebUI mute.zip --local-dir .model-downloads \
+# NOTE (2026-12-06, run #4): huggingface_hub 0.27.1 ships NO "hf" CLI
+# (it arrived in a later version) — run #4 died with "hf: not found".
+# Use the classic "huggingface-cli" entry point instead.
+RUN huggingface-cli download lj1995/VoiceConversionWebUI --include "hubert_base/*" --local-dir assets \
+ && huggingface-cli download lj1995/VoiceConversionWebUI rmvpe.pt --local-dir assets/rmvpe \
+ && huggingface-cli download lj1995/VoiceConversionWebUI --include "pretrained_v2/f0G40k.pth" "pretrained_v2/f0D40k.pth" --local-dir assets \
+ && huggingface-cli download lj1995/VoiceConversionWebUI mute.zip --local-dir .model-downloads \
  && python -m zipfile -e .model-downloads/mute.zip logs \
  && ls -la assets/hubert_base assets/rmvpe assets/pretrained_v2
 
